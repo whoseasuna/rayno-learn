@@ -57,12 +57,33 @@ def session_scope() -> Generator[Session, None, None]:
         db.close()
 
 
+def _widen_bigint_columns() -> None:
+    """Widen identifiers that can exceed 32-bit integers.
+
+    Telegram user ids are routinely larger than 2_147_483_647, so the columns must be
+    BIGINT. `create_all` cannot alter existing tables, so patch older databases in place.
+    """
+    if engine.dialect.name != "postgresql":
+        return
+    statements = [
+        "ALTER TABLE users ALTER COLUMN telegram_id TYPE BIGINT",
+        "ALTER TABLE admins ALTER COLUMN telegram_id TYPE BIGINT",
+    ]
+    for statement in statements:
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(statement)
+        except Exception as exc:  # table missing or already correct
+            logger.debug("schema patch skipped (%s): %s", statement, exc)
+
+
 def init_db() -> None:
     """Create tables and seed baseline reference data (idempotent)."""
     from . import models  # noqa: F401  (register mappers)
     from .seed import seed_all
 
     Base.metadata.create_all(bind=engine)
+    _widen_bigint_columns()
     with session_scope() as db:
         seed_all(db)
     logger.info("database ready (%s)", engine.url.render_as_string(hide_password=True))

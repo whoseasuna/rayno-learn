@@ -17,6 +17,7 @@ from typing import Optional
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     Date,
     DateTime,
@@ -54,7 +55,7 @@ class User(TimestampMixin, Base):
     __tablename__ = "users"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
-    telegram_id: Mapped[Optional[int]] = mapped_column(Integer, unique=True, index=True)
+    telegram_id: Mapped[Optional[int]] = mapped_column(BigInteger, unique=True, index=True)
     username: Mapped[Optional[str]] = mapped_column(String(64))
     first_name: Mapped[str] = mapped_column(String(120), default="Student")
     last_name: Mapped[Optional[str]] = mapped_column(String(120))
@@ -87,7 +88,7 @@ class Admin(TimestampMixin, Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     name: Mapped[str] = mapped_column(String(120), default="Admin")
     role: Mapped[str] = mapped_column(String(32), default="super_admin")
-    telegram_id: Mapped[Optional[int]] = mapped_column(Integer, unique=True, index=True)
+    telegram_id: Mapped[Optional[int]] = mapped_column(BigInteger, unique=True, index=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
 
