@@ -4,6 +4,8 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Warm cream instead of cold pure white, so nothing reads as a flat web panel.
+        white: "#fffdf7",
         // Warm "ink" used for body copy instead of cold grey.
         ink: "#2c2519",
         paper: {
