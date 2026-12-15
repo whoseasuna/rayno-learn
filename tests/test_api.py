@@ -84,6 +84,13 @@ def test_difficulty_rating_requires_attempt_and_updates(client, student_headers)
     )
     assert early.status_code == 400
 
+    # A rating requires the student to have actually answered this question.
+    answered = client.post(
+        f"/api/v1/attempts/{attempt['id']}/answers",
+        json={"question_id": question_id, "selected": [attempt["questions"][0]["options"][0]["key"]]},
+        headers=student_headers,
+    )
+    assert answered.status_code == 200
     client.post(f"/api/v1/attempts/{attempt['id']}/submit", headers=student_headers)
     first = client.post(
         f"/api/v1/questions/{question_id}/difficulty-rating", json={"rating": 2}, headers=student_headers
@@ -135,7 +142,7 @@ def test_admin_requires_role(client):
 
 
 def test_admin_question_review_flow(client, admin_headers):
-    subjects = client.get("/api/v1/subjects", headers=admin_headers)
+    subjects = client.get("/api/v1/admin/subjects", headers=admin_headers)
     subject_id = subjects.json()["subjects"][0]["id"]
 
     created = client.post(
@@ -175,7 +182,7 @@ def test_admin_question_review_flow(client, admin_headers):
 
 
 def test_admin_question_answer_validation(client, admin_headers):
-    subjects = client.get("/api/v1/subjects", headers=admin_headers).json()["subjects"]
+    subjects = client.get("/api/v1/admin/subjects", headers=admin_headers).json()["subjects"]
     response = client.post(
         "/api/v1/admin/questions",
         json={
