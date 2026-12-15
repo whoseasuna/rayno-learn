@@ -17,6 +17,7 @@ from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    MenuButtonWebApp,
     Message,
     WebAppInfo,
 )
@@ -32,6 +33,7 @@ from apps.api.app.models import (
     ReviewItem,
     User,
 )
+from apps.api.app.services.streaks import streak_summary
 from apps.api.app.services.telegram_storage import enabled as storage_enabled, upload_document
 from apps.api.app.services.users import get_or_create_user
 
@@ -369,20 +371,112 @@ def create_dispatcher() -> Dispatcher:
     return dispatcher
 
 
+COMMANDS = [
+    {"command": "start", "description": "Open Rayno Learn"},
+    {"command": "exam", "description": "Preparation next steps"},
+    {"command": "practice", "description": "How to start practising"},
+    {"command": "tests", "description": "Test series and mocks"},
+    {"command": "streak", "description": "Your streak and daily goal"},
+    {"command": "help", "description": "How to use the bot"},
+    {"command": "id", "description": "Show your Telegram id"},
+]
+
+
 async def configure_bot(bot: Bot) -> None:
-    """Register the command list and the webhook (when a public URL exists)."""
-    await bot.set_my_commands(
-        [
-            {"command": "start", "description": "Open Rayno Learn"},
-            {"command": "help", "description": "How to use the bot"},
-            {"command": "exam", "description": "Preparation next steps"},
-            {"command": "id", "description": "Show your Telegram id"},
-        ]
-    )
+    """Make the bot self-registering, without hammering Telegram on every restart.
+
+    A free Render instance restarts often, so every call here is either a read or
+    guarded by a comparison against the current remote state.
+    """
+    try:
+        current = await bot.get_my_commands()
+        if [(c.command, c.description) for c in current] != [
+            (c["command"], c["description"]) for c in COMMANDS
+        ]:
+            await bot.set_my_commands(COMMANDS)
+            logger.info("telegram commands updated")
+    except Exception as exc:
+        logger.warning("could not sync telegram commands: %s", exc)
+
     base = settings.public_base_url.rstrip("/")
-    if base and settings.telegram_webhook_secret:
-        url = f"{base}/api/v1/telegram/webhook/{settings.telegram_webhook_secret}"
+    if not (base and settings.telegram_webhook_secret):
+        return
+
+    url = f"{base}/api/v1/telegram/webhook/{settings.telegram_webhook_secret}"
+    info = await bot.get_webhook_info()
+    if info.url != url:
         # Never drop pending updates: a message that wakes a sleeping free instance
         # must still be delivered once the webhook is confirmed.
         await bot.set_webhook(url=url, drop_pending_updates=False)
         logger.info("telegram webhook registered")
+
+    app_url = _miniapp_url()
+    if app_url and app_url.startswith("https://"):
+        try:
+            await bot.set_chat_menu_button(
+                menu_button=MenuButtonWebApp(text="Rayno Learn", web_app=WebAppInfo(url=app_url))
+            )
+        except Exception as exc:
+            logger.warning("could not set menu button: %s", exc)
+
+
+@router.message(Command("practice"))
+async def practice_help(message: Message) -> None:
+    await message.answer(
+        "Open the app, choose Practice, pick subjects or chapters and set how many questions you want.\n"
+        "Answers are saved as you go, so a dropped connection never loses your attempt.",
+        reply_markup=_app_keyboard(),
+    )
+
+
+@router.message(Command("tests"))
+async def tests_help(message: Message) -> None:
+    await message.answer(
+        "Timed test series and mocks live under *Tests* in the app.\n"
+        "The timer runs on the server, so closing the app does not pause an attempt.",
+        parse_mode=ParseMode.MARKDOWN,
+        reply_markup=_app_keyboard(),
+    )
+
+
+@router.message(Command("streak"))
+async def streak_command(message: Message) -> None:
+    if not message.from_user:
+        return
+    tg_user = message.from_user
+    with session_scope() as db:
+        user = get_or_create_user(
+            db,
+            tg_user.id,
+            first_name=tg_user.first_name or "Student",
+            last_name=tg_user.last_name,
+            username=tg_user.username,
+        )
+        summary = streak_summary(db, user)
+    await message.answer(
+        f"🔥 *{summary['current_streak']}-day streak* (best {summary['longest_streak']})\n"
+        f"Today: {summary['today_questions']}/{summary['daily_goal']} questions · "
+        f"{summary['today_points']} points\n"
+        + ("Goal met — nice work." if summary["today_qualifying"] else "Keep going to keep the streak alive."),
+        parse_mode=ParseMode.MARKDOWN,
+        reply_markup=_app_keyboard(),
+    )
+
+
+@router.message(F.text)
+async def fallback_text(message: Message) -> None:
+    """Always answer: an unanswered DM reads as a broken bot."""
+    await message.answer(
+        "I did not catch that. Tap *Open Rayno Learn* to practise, or send /help to see the commands.",
+        parse_mode=ParseMode.MARKDOWN,
+        reply_markup=_app_keyboard(),
+    )
+
+
+@router.message()
+async def fallback_other(message: Message) -> None:
+    if message.content_type in {"photo", "video", "audio", "voice", "sticker"}:
+        await message.answer(
+            "Send a PDF (as an admin) to queue a content import, or open the app to practise.",
+            reply_markup=_app_keyboard(),
+        )

@@ -29,14 +29,22 @@ INDEX_FILE = STATIC_DIR / "index.html"
 async def lifespan(app: FastAPI):
     init_db()
     if settings.telegram_bot_token and settings.public_base_url and settings.telegram_webhook_secret:
+        bot = None
         try:
             from apps.bot import bot as bot_module
 
             bot = bot_module.create_bot()
             await bot_module.configure_bot(bot)
-            await bot.close()
         except Exception as exc:  # never block startup on Telegram issues
-            logger.warning("could not register telegram webhook: %s", exc)
+            logger.warning("could not configure telegram bot: %s", exc)
+        finally:
+            if bot is not None:
+                # Close the HTTP session only: Bot.close() calls the rate-limited
+                # Telegram "close" method, which floods during frequent restarts.
+                try:
+                    await bot.session.close()
+                except Exception:
+                    pass
     logger.info("%s ready (env=%s)", settings.app_name, settings.environment)
     yield
 
