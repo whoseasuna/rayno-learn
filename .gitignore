@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.db
+*.sqlite3
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+web/node_modules/
+web/dist/
+.pnpm-store/
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+
+# OS / editors
+.DS_Store
+*.log
+.vscode/
+.idea/
+
+# Local storage fallback
+storage/
