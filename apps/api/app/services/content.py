@@ -157,6 +157,7 @@ def ingest_pdf(
     telegram_channel_id: Optional[str] = None,
     subject_id: Optional[str] = None,
     chapter_id: Optional[str] = None,
+    document: Optional[Document] = None,
 ) -> Dict[str, Any]:
     source = db.get(ContentSource, source_id)
     if not source:
@@ -172,16 +173,22 @@ def ingest_pdf(
         select(Document).where(Document.sha256 == digest)
     ).scalar_one_or_none()
 
-    document = existing or Document(
+    if document is not None and existing is not None and existing.id != document.id:
+        raise ValueError("A different stored document already has this checksum")
+    if document is None and existing is not None:
+        # Bytes identical to a file already in the library: never import twice.
+        raise ValueError("This exact file was already imported (checksum match).")
+
+    document = document or existing or Document(
         source_id=source.id,
         filename=filename,
         mime_type="application/pdf",
         size_bytes=len(data),
         sha256=digest,
     )
-    if existing:
-        document.source_id = source.id
-    db.add(document)
+    document.source_id = source.id
+    if document.id is None:
+        db.add(document)
     db.flush()
 
     job = ImportJob(source_id=source.id, document_id=document.id, status="running",
@@ -191,8 +198,6 @@ def ingest_pdf(
 
     stats: Dict[str, Any] = {"drafts": 0, "created": 0, "duplicates": 0, "flagged": 0}
     try:
-        if existing:
-            raise ValueError("This exact file was already imported (checksum match).")
         extracted = extract_pdf(data)
         document.page_count = extracted["page_count"]
         document.storage_ref = storage_ref

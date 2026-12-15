@@ -29,6 +29,19 @@ Built for a Render deployment (FastAPI + PostgreSQL + React/Vite).
 | Student community MCQ submissions with moderation | ✅ |
 | Tests (pytest + TestClient) for leakage, scoring, review, entitlements, attempt limits | ✅ |
 
+### Content automation
+
+* **Dataset import**: `MMLU` (MIT, Hugging Face) science and medical items are pulled through the
+  public datasets server, mapped onto the syllabus by keyword, and stored with the dataset config,
+  split, row index, licence and a stable fingerprint. Re-running never duplicates a question.
+  Start it from Admin → Imports, `POST /api/v1/admin/ingest/mmlu`, or let the service top itself up
+  at startup (`AUTO_INGEST_ENABLED`, `AUTO_INGEST_TARGET`).
+* **PDF import from Telegram**: an admin sends a PDF to the bot, taps a subject, and extraction
+  starts immediately. Answer keys are parsed when present; unclear parses and duplicates go to the
+  review queue instead of being published silently.
+* **Bot commands**: `/status` (rank, streak, accuracy, bank size), `/leaderboard` (weekly top 10),
+  `/streak`, `/practice`, `/tests`, `/help`.
+
 ### Known limitations (documented, not hidden)
 
 - **Scan-only PDFs**: pages with no text layer are flagged `needs_ocr` but OCR (Tesseract) is not
@@ -41,7 +54,11 @@ Built for a Render deployment (FastAPI + PostgreSQL + React/Vite).
   so the first message after a sleep can take ~50s. Free PostgreSQL expires 30 days after creation.
 - **Demo questions** (12 original items, clearly labelled `is_demo`) are seeded so the student flow
   can be exercised. Archive them from the admin portal before launch.
-- No embeddings-based semantic dedupe yet; duplicate detection uses normalised text similarity.
+- No embeddings-based semantic dedupe yet; duplicate detection uses normalised text similarity,
+  plus an exact fingerprint for imported rows.
+- Imported MMLU items are US high-school/college science questions. They are genuine and
+  licence-clean, but not every item maps onto the NEET syllabus — review the bank before launch and
+  archive what does not fit (Admin → Question bank, filter by source).
 
 ---
 

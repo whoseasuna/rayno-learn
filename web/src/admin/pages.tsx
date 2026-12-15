@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { adminApi, dayLabel, money } from "../api";
 import {
@@ -566,6 +566,109 @@ export function SourcesPage() {
 /* ------------------------------------------------------------------ */
 /* Imports                                                             */
 /* ------------------------------------------------------------------ */
+function DatasetIngestPanel() {
+  const status = useFetch<any>(() => adminApi.get("/admin/ingest/status"));
+  const { toast, show } = useToast();
+  const [busy, setBusy] = useState(false);
+  const [limit, setLimit] = useState("0");
+
+  const running = Boolean(status.data?.running);
+
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => status.reload(), 5000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running]);
+
+  const start = async (path: string, body?: Record<string, unknown>) => {
+    setBusy(true);
+    try {
+      const result = await adminApi.post<any>(path, body);
+      show(
+        result.started
+          ? "Import started — counts refresh every 5 seconds"
+          : result.detail || "Nothing to do",
+        result.started ? "green" : "amber",
+      );
+      status.reload();
+    } catch (err) {
+      show((err as Error).message, "red");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const bySource = Object.entries(status.data?.by_source || {});
+
+  return (
+    <Card>
+      <SectionTitle
+        title="Bulk import from open datasets"
+        action={
+          <Badge tone={running ? "amber" : "green"}>{running ? "importing…" : "idle"}</Badge>
+        }
+      />
+      <p className="mb-3 text-xs text-slate-500">
+        Pulls science and medical MCQs from <strong>MMLU</strong> (MIT licence, Hugging Face) with the
+        dataset, config and row index stored on every question, so anything off-syllabus can be archived.
+        Imports are idempotent: a question already in the bank is skipped.
+      </p>
+
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Live questions" value={status.data?.total ?? "—"} />
+        <Stat label="Approved" value={status.data?.by_status?.approved ?? 0} tone="green" />
+        <Stat label="Drafts" value={status.data?.by_status?.draft ?? 0} tone="amber" />
+        <Stat label="Sources" value={bySource.length} />
+      </div>
+
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="w-40">
+          <span className="label">Rows per config</span>
+          <Input
+            type="number"
+            min={0}
+            value={limit}
+            onChange={(event) => setLimit(event.target.value)}
+          />
+          <span className="text-[10px] text-slate-400">0 = everything available</span>
+        </label>
+        <Button
+          onClick={() => start("/admin/ingest/mmlu", { preset: "neet_core", limit_per_config: Number(limit) || 0 })}
+          disabled={busy || running}
+        >
+          Import NEET core set
+        </Button>
+        <Button variant="secondary" onClick={() => start("/admin/ingest/topup")} disabled={busy || running}>
+          Top up to target
+        </Button>
+        <Button variant="ghost" onClick={status.reload} disabled={busy}>
+          Refresh
+        </Button>
+      </div>
+
+      <div className="mt-3 space-y-1 text-xs text-slate-500">
+        {bySource.map(([name, count]) => (
+          <div key={name} className="flex justify-between gap-2">
+            <span className="truncate">{name}</span>
+            <span className="tabular">{String(count)}</span>
+          </div>
+        ))}
+        {status.data?.last_job ? (
+          <p className="pt-1 text-slate-400">
+            Last job {status.data.last_job.status} ·{" "}
+            {status.data.last_job.stats?.created ?? 0} created ·{" "}
+            {status.data.last_job.stats?.duplicates ?? 0} duplicates
+            {status.data.last_job.error ? ` · ${status.data.last_job.error}` : ""}
+          </p>
+        ) : null}
+      </div>
+      {toast}
+    </Card>
+  );
+}
+
+
 export function ImportsPage() {
   const sources = useFetch<any>(() => adminApi.get("/admin/sources"));
   const subjects = useFetch<any>(() => adminApi.get("/admin/subjects"));
@@ -631,7 +734,9 @@ export function ImportsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Imports" subtitle="PDF → text → question drafts with page provenance. Humans approve every item." />
+      <PageHeader title="Imports" subtitle="Fill the bank from open datasets, or turn authorised PDFs into reviewed questions." />
+
+      <DatasetIngestPanel />
 
       <Card>
         <SectionTitle title="Upload authorized PDF" />

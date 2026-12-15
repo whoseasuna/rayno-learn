@@ -8,13 +8,14 @@ from __future__ import annotations
 import hashlib
 import logging
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (
+    CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     MenuButtonWebApp,
@@ -27,14 +28,23 @@ from apps.api.app.config import settings
 from apps.api.app.database import session_scope
 from apps.api.app.models import (
     Admin,
+    Attempt,
     Document,
     ImportJob,
     Question,
     ReviewItem,
+    Subject,
     User,
 )
+from apps.api.app.services import leaderboard as lb
+from apps.api.app.services.bulk_ingest import ensure_upload_source
+from apps.api.app.services.content import ingest_pdf
 from apps.api.app.services.streaks import streak_summary
-from apps.api.app.services.telegram_storage import enabled as storage_enabled, upload_document
+from apps.api.app.services.telegram_storage import (
+    enabled as storage_enabled,
+    get_file_bytes,
+    upload_document,
+)
 from apps.api.app.services.users import get_or_create_user
 
 logger = logging.getLogger(__name__)
@@ -67,6 +77,14 @@ def _logo_url() -> str:
     if base:
         return f"{base}/logo.jpg"
     return "https://files.catbox.moe/2njsf4.jpg"
+
+
+SUBJECT_EMOJI = {"PHY": "🧲", "CHE": "⚗️", "BOT": "🌿", "ZOO": "🧬"}
+
+
+def _admin_url() -> str:
+    base = settings.public_base_url.rstrip("/")
+    return f"{base}/admin" if base else "https://rayno-learn.onrender.com/admin"
 
 
 def _miniapp_url() -> Optional[str]:
@@ -132,9 +150,13 @@ async def help_command(message: Message) -> None:
     await message.answer(
         "Commands:\n"
         "/start — open Rayno Learn\n"
-        "/exam — next steps for your preparation\n"
+        "/status — rank, streak and accuracy\n"
+        "/leaderboard — weekly top 10\n"
+        "/streak — daily goal progress\n"
+        "/tests — how test series work\n"
+        "/practice — how practice works\n"
         "/id — show your Telegram id\n\n"
-        "Send a PDF as an admin to start a content import.",
+        "Admins can send a PDF here and pick a subject to extract questions immediately.",
         reply_markup=_app_keyboard(),
     )
 
@@ -334,20 +356,29 @@ async def handle_document(message: Message) -> None:
         db.flush()
         job_id = job.id
         doc_id = doc.id
+        subjects = [
+            (subject.code, subject.name)
+            for subject in db.execute(
+                select(Subject).where(Subject.is_active.is_(True)).order_by(Subject.order)
+            ).scalars().all()
+        ]
+
+    buttons = [
+        InlineKeyboardButton(
+            text=f"{SUBJECT_EMOJI.get(code, '📘')} {name}", callback_data=f"pdf|{job_id}|{code}"
+        )
+        for code, name in subjects
+    ]
+    rows = [buttons[index : index + 2] for index in range(0, len(buttons), 2)]
+    rows.append([InlineKeyboardButton(text="Open admin portal", url=_admin_url())])
 
     await message.answer(
-        "✅ Stored document.\n"
-        f"Document: `{doc_id[:8]}`\nJob: `{job_id[:8]}`\n\n"
-        "Open Admin → Imports to choose the source, subject and chapter, then run extraction.",
+        "✅ *Document received*\n"
+        f"`{filename}` · {max(1, len(data) // 1024)} KB · job `{job_id[:8]}`\n\n"
+        "Pick the subject and I will extract the MCQs right now. "
+        "Nothing is published twice: duplicates and unclear parses go to the review queue.",
         parse_mode=ParseMode.MARKDOWN,
-    )
-
-
-@router.message(F.text)
-async def fallback(message: Message) -> None:
-    await message.answer(
-        "Use /start to open Rayno Learn or /help for commands.",
-        reply_markup=_app_keyboard(),
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
     )
 
 
@@ -373,10 +404,11 @@ def create_dispatcher() -> Dispatcher:
 
 COMMANDS = [
     {"command": "start", "description": "Open Rayno Learn"},
-    {"command": "exam", "description": "Preparation next steps"},
-    {"command": "practice", "description": "How to start practising"},
+    {"command": "status", "description": "Your rank, streak and accuracy"},
+    {"command": "leaderboard", "description": "Weekly top 10"},
+    {"command": "streak", "description": "Daily goal progress"},
+    {"command": "practice", "description": "Start practising"},
     {"command": "tests", "description": "Test series and mocks"},
-    {"command": "streak", "description": "Your streak and daily goal"},
     {"command": "help", "description": "How to use the bot"},
     {"command": "id", "description": "Show your Telegram id"},
 ]
@@ -461,6 +493,187 @@ async def streak_command(message: Message) -> None:
         parse_mode=ParseMode.MARKDOWN,
         reply_markup=_app_keyboard(),
     )
+
+
+async def _extract_upload(job_id: str, subject_code: str, admin_tg: int) -> Dict[str, Any]:
+    """Retrieve the stored PDF and run the extraction pipeline for one job."""
+    with session_scope() as db:
+        job = db.get(ImportJob, job_id)
+        if not job or not job.document_id:
+            raise ValueError("Import job not found")
+        document = db.get(Document, job.document_id)
+        if not document:
+            raise ValueError("Document not found")
+        if not document.telegram_file_id:
+            raise ValueError("No Telegram file reference was stored for this document")
+        subject = db.execute(select(Subject).where(Subject.code == subject_code)).scalar_one_or_none()
+        if not subject:
+            raise ValueError(f"Unknown subject {subject_code}")
+        filename = document.filename
+        file_id = document.telegram_file_id
+        subject_id, subject_name, document_id = subject.id, subject.name, document.id
+
+    data = await get_file_bytes(file_id)
+
+    with session_scope() as db:
+        job = db.get(ImportJob, job_id)
+        document = db.get(Document, document_id)
+        source = ensure_upload_source(db, f"telegram:{admin_tg}")
+        job.status = "running"
+        job.attempts = (job.attempts or 0) + 1
+        db.flush()
+        result = ingest_pdf(
+            db,
+            filename=filename,
+            data=data,
+            source_id=source.id,
+            created_by=f"telegram:{admin_tg}",
+            auto_publish=True,
+            subject_id=subject_id,
+            document=document,
+        )
+        job.status = "completed"
+        job.stats = {
+            **(job.stats or {}),
+            **result["stats"],
+            "subject": subject_name,
+            "linked_job": result["job_id"],
+        }
+        job.completed_at = datetime.now(timezone.utc)
+        db.flush()
+    return {"stats": result["stats"], "subject": subject_name}
+
+
+@router.callback_query(F.data.startswith("pdf|"))
+async def process_uploaded_pdf(callback: CallbackQuery) -> None:
+    if not callback.from_user or not _is_admin(callback.from_user.id):
+        await callback.answer("Only administrators can import documents.", show_alert=True)
+        return
+    parts = (callback.data or "").split("|")
+    if len(parts) != 3:
+        await callback.answer("Malformed request.", show_alert=True)
+        return
+    _, job_id, subject_code = parts
+    await callback.answer("Extracting…")
+
+    message = callback.message
+    if isinstance(message, Message):
+        try:
+            await message.edit_reply_markup(reply_markup=None)
+        except Exception:
+            pass
+    progress = await message.answer("⏳ Reading the PDF and extracting questions…") if isinstance(message, Message) else None
+
+    try:
+        outcome = await _extract_upload(job_id, subject_code, callback.from_user.id)
+    except Exception as exc:
+        logger.exception("telegram pdf extraction failed")
+        text = f"❌ Extraction failed: {str(exc)[:400]}"
+        if progress:
+            await progress.edit_text(text)
+        return
+
+    stats = outcome["stats"]
+    scanned = stats.get("scanned_pages") or []
+    lines = [
+        f"✅ *{stats.get('created', 0)} questions added* to {outcome['subject']}",
+        f"Parsed: {stats.get('drafts', 0)} · duplicates skipped: {stats.get('duplicates', 0)} · "
+        f"needs review: {stats.get('flagged', 0)}",
+        f"Pages: {stats.get('page_count', 0)}",
+    ]
+    if scanned:
+        lines.append(
+            f"⚠️ {len(scanned)} scanned page(s) had no text layer (needs OCR): "
+            + ", ".join(str(page) for page in scanned[:10])
+        )
+    if not stats.get("created"):
+        lines.append("No new questions were created — the file may be image-only or already imported.")
+    lines.append("\nCreate a test from these in Admin → Tests, or review them in Admin → Review.")
+    text = "\n".join(lines)
+
+    if progress:
+        await progress.edit_text(text, parse_mode=ParseMode.MARKDOWN, reply_markup=_app_keyboard())
+    else:
+        await callback.bot.send_message(callback.from_user.id, text, parse_mode=ParseMode.MARKDOWN)
+
+
+@router.message(Command("leaderboard"))
+async def leaderboard_command(message: Message) -> None:
+    if not message.from_user:
+        return
+    tg_user = message.from_user
+    with session_scope() as db:
+        user = get_or_create_user(
+            db, tg_user.id, first_name=tg_user.first_name or "Student",
+            last_name=tg_user.last_name, username=tg_user.username,
+        )
+        board = lb.leaderboard(db, user, period="weekly", category="overall", limit=10)
+
+    entries = board["entries"]
+    me = board["me"]
+    medals = {1: "🥇", 2: "🥈", 3: "🥉"}
+    if not entries:
+        await message.answer(
+            "No points on the weekly board yet. Answer a few questions and your rank appears here.",
+            reply_markup=_app_keyboard(),
+        )
+        return
+
+    lines = ["🏆 *Weekly leaderboard*", ""]
+    for entry in entries:
+        marker = medals.get(entry["rank"], f"{entry['rank']}.")
+        lines.append(f"{marker} {_md(entry['name'])} — {entry['points']} pts")
+    lines.append("")
+    if me.get("rank"):
+        lines.append(f"Your rank: *#{me['rank']}* of {me['total_participants']} · {me['points']} pts")
+    else:
+        lines.append("You are not on the board yet this week.")
+    await message.answer("\n".join(lines), parse_mode=ParseMode.MARKDOWN, reply_markup=_app_keyboard())
+
+
+@router.message(Command("rank"))
+@router.message(Command("status"))
+async def status_command(message: Message) -> None:
+    if not message.from_user:
+        return
+    tg_user = message.from_user
+    with session_scope() as db:
+        user = get_or_create_user(
+            db, tg_user.id, first_name=tg_user.first_name or "Student",
+            last_name=tg_user.last_name, username=tg_user.username,
+        )
+        me = lb.my_rank(db, user, period="weekly")
+        summary = streak_summary(db, user)
+        attempt_rows = db.execute(
+            select(
+                func.count(Attempt.id),
+                func.coalesce(func.sum(Attempt.correct_count), 0),
+                func.coalesce(func.sum(Attempt.incorrect_count), 0),
+            ).where(Attempt.user_id == user.id, Attempt.status == "submitted")
+        ).one()
+        bank = db.execute(
+            select(func.count(Question.id)).where(
+                Question.status == "approved", Question.is_demo.is_(False)
+            )
+        ).scalar_one()
+
+    attempts, correct, incorrect = int(attempt_rows[0]), int(attempt_rows[1]), int(attempt_rows[2])
+    answered = correct + incorrect
+    accuracy = round(correct / answered * 100) if answered else 0
+    rank_line = (
+        f"#{me['rank']} of {me['total_participants']} ({me['points']} weekly pts)"
+        if me.get("rank")
+        else "unranked this week — answer a question to join"
+    )
+    lines = [
+        "📊 *Your status*",
+        f"Rank: {rank_line}",
+        f"Streak: 🔥 {summary['current_streak']} days (best {summary['longest_streak']})",
+        f"Today: {summary['today_questions']}/{summary['daily_goal']} questions",
+        f"Attempts: {attempts} · accuracy {accuracy}% ({correct} correct, {incorrect} wrong)",
+        f"Question bank: {bank:,} live questions",
+    ]
+    await message.answer("\n".join(lines), parse_mode=ParseMode.MARKDOWN, reply_markup=_app_keyboard())
 
 
 @router.message(F.text)

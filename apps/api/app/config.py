@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     ai_model: str = ""
     ai_timeout_seconds: int = 60
 
+    # Content automation
+    auto_ingest_enabled: bool = True
+    auto_ingest_target: int = 1200
+
     # Learning defaults
     free_daily_questions: int = 30
     default_daily_goal: int = 30

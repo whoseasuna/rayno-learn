@@ -38,6 +38,7 @@ from ..models import (
 )
 from ..schemas import (
     AnnouncementIn,
+    DatasetIngestIn,
     DifficultyReviewIn,
     PlanIn,
     QuestionIn,
@@ -50,6 +51,7 @@ from ..schemas import (
 )
 from ..services import leaderboard as lb
 from ..services.ai import engine as ai_engine
+from ..services import bulk_ingest
 from ..services.analytics import admin_overview, difficulty_insights
 from ..services.content import find_duplicate, ingest_pdf
 from ..services.entitlements import grant_subscription
@@ -603,6 +605,7 @@ async def process_import(
             telegram_channel_id=document.telegram_channel_id,
             subject_id=subject_id,
             chapter_id=chapter_id,
+            document=document,
         )
         job.status = "completed"
         job.stats = {**(job.stats or {}), **result["stats"], "linked_job": result["job_id"]}
@@ -618,6 +621,62 @@ async def process_import(
             job.error_summary = str(exc)
             db.commit()
         raise HTTPException(400, str(exc))
+
+
+# --------------------------------------------------------------------------- #
+# Dataset ingestion (fills the bank from open sources)
+# --------------------------------------------------------------------------- #
+@router.get("/ingest/status")
+def ingest_status(db: Session = Depends(get_db), admin: Admin = Depends(get_current_admin)):
+    status = bulk_ingest.bank_status(db)
+    return {
+        **status,
+        "dataset": {"name": bulk_ingest.MMLU_DATASET, "license": bulk_ingest.MMLU_LICENSE,
+                    "homepage": bulk_ingest.MMLU_HOMEPAGE},
+        "presets": {name: configs for name, configs in bulk_ingest.MMLU_PRESETS.items()},
+        "supported_configs": list(bulk_ingest.MMLU_CONFIG_SUBJECTS),
+    }
+
+
+@router.post("/ingest/mmlu")
+def ingest_mmlu_start(
+    payload: DatasetIngestIn,
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(require_roles(*CONTENT_ROLES)),
+):
+    """Start a dataset import. Runs in the background; poll /ingest/status."""
+    selected = payload.configs or list(bulk_ingest.MMLU_PRESETS.get(payload.preset, []))
+    if not selected:
+        raise HTTPException(400, f"Unknown preset '{payload.preset}'")
+    unknown = [name for name in selected if name not in bulk_ingest.MMLU_CONFIG_SUBJECTS]
+    if unknown:
+        raise HTTPException(400, f"Unsupported dataset config(s): {', '.join(unknown)}")
+    started = bulk_ingest.run_in_background(
+        configs=payload.configs,
+        preset=payload.preset,
+        limit_per_config=payload.limit_per_config,
+        status=payload.status,
+        created_by=admin.id,
+    )
+    audit(db, admin, "ingest.mmlu", payload.preset, {}, payload.model_dump())
+    db.commit()
+    if not started:
+        return {"started": False, "detail": "An import is already running"}
+    return {
+        "started": True,
+        "detail": "Import running in the background. Poll /api/v1/admin/ingest/status for counts.",
+        "preset": payload.preset,
+        "limit_per_config": payload.limit_per_config,
+    }
+
+
+@router.post("/ingest/topup")
+def ingest_topup(db: Session = Depends(get_db), admin: Admin = Depends(require_roles(*CONTENT_ROLES))):
+    """Fill the approved bank up to AUTO_INGEST_TARGET if it is short."""
+    started = bulk_ingest.top_up(settings.auto_ingest_target, created_by=admin.id)
+    audit(db, admin, "ingest.topup", str(settings.auto_ingest_target), {}, {"started": started})
+    db.commit()
+    return {"started": started, "target": settings.auto_ingest_target}
 
 
 # --------------------------------------------------------------------------- #

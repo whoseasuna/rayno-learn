@@ -28,6 +28,14 @@ INDEX_FILE = STATIC_DIR / "index.html"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    if settings.auto_ingest_enabled and settings.is_production:
+        try:
+            from .services import bulk_ingest
+
+            if bulk_ingest.top_up(settings.auto_ingest_target, created_by="ingest:startup"):
+                logger.info("question bank below target; dataset import started in the background")
+        except Exception as exc:  # never block startup on a content refresh
+            logger.warning("could not start dataset top-up: %s", exc)
     if settings.telegram_bot_token and settings.public_base_url and settings.telegram_webhook_secret:
         bot = None
         try:

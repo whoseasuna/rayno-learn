@@ -226,3 +226,10 @@ class AnnouncementIn(BaseModel):
 class ImportPdfIn(BaseModel):
     source_id: str
     auto_publish: bool = False
+
+
+class DatasetIngestIn(BaseModel):
+    preset: str = "neet_core"
+    configs: Optional[List[str]] = None
+    limit_per_config: int = Field(default=0, ge=0, le=2000)
+    status: str = Field(default="approved", pattern="^(approved|draft|review)$")
