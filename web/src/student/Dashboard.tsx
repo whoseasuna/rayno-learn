@@ -37,32 +37,41 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-5">
-      <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-brand-700 via-brand-600 to-indigo-500 p-5 text-white">
-        <div className="flex items-start justify-between gap-4">
+      <section className="leather relative overflow-hidden rounded-3xl border border-[#0a1730] p-5 text-white">
+        <img
+          src="/logo.jpg"
+          alt=""
+          aria-hidden
+          className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full opacity-[0.14] blur-[0.5px]"
+        />
+        <div className="relative flex items-start justify-between gap-4">
           <div>
-            <p className="text-sm text-brand-100">{greeting},</p>
-            <h1 className="text-xl font-bold">{data.user.first_name}</h1>
-            <p className="mt-1 text-xs text-brand-100">
+            <p className="text-sm text-brand-100/90">{greeting},</p>
+            <h1 className="font-display text-2xl font-semibold drop-shadow-[0_1px_1px_rgba(0,0,0,.45)]">
+              {data.user.first_name}
+            </h1>
+            <p className="mt-1 text-xs text-brand-100/80">
               {data.entitlements.plan_name} plan · {data.entitlements.daily_questions_remaining ?? "∞"} questions left
               today
             </p>
           </div>
-          <div className="rounded-2xl bg-white/15 p-3">
+          <div className="rounded-2xl border border-white/15 bg-white/10 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,.25)]">
             <Ring value={today.progress} size={68} label="goal" />
           </div>
         </div>
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
-          <div className="rounded-xl bg-white/10 p-2">
-            <p className="text-lg font-bold tabular">{today.questions}/{today.goal}</p>
-            <p className="text-brand-100">Today</p>
+        <div className="brass-rule relative my-3" />
+        <div className="relative grid grid-cols-3 gap-2 text-center text-xs">
+          <div className="rounded-xl border border-white/10 bg-white/10 p-2 shadow-[inset_0_1px_0_rgba(255,255,255,.2)]">
+            <p className="display-numeral text-lg font-bold">{today.questions}/{today.goal}</p>
+            <p className="text-brand-100/80">Today</p>
           </div>
-          <div className="rounded-xl bg-white/10 p-2">
-            <p className="text-lg font-bold tabular">{streak.current_streak}🔥</p>
-            <p className="text-brand-100">Day streak</p>
+          <div className="rounded-xl border border-white/10 bg-white/10 p-2 shadow-[inset_0_1px_0_rgba(255,255,255,.2)]">
+            <p className="display-numeral text-lg font-bold">{streak.current_streak}🔥</p>
+            <p className="text-brand-100/80">Day streak</p>
           </div>
-          <div className="rounded-xl bg-white/10 p-2">
-            <p className="text-lg font-bold tabular">{totals.accuracy}%</p>
-            <p className="text-brand-100">Accuracy</p>
+          <div className="rounded-xl border border-white/10 bg-white/10 p-2 shadow-[inset_0_1px_0_rgba(255,255,255,.2)]">
+            <p className="display-numeral text-lg font-bold">{totals.accuracy}%</p>
+            <p className="text-brand-100/80">Accuracy</p>
           </div>
         </div>
       </section>
@@ -76,8 +85,12 @@ export default function Dashboard() {
             { to: "/app/analytics", label: "Analytics", hint: "Weak topics", tone: "bg-amber-50 text-amber-700" },
             { to: "/app/bookmarks", label: "Revision", hint: "Bookmarked", tone: "bg-sky-50 text-sky-700" },
           ].map((item) => (
-            <Link key={item.to} to={item.to} className={`rounded-2xl p-4 ${item.tone}`}>
-              <p className="text-sm font-semibold">{item.label}</p>
+            <Link
+              key={item.to}
+              to={item.to}
+              className={`card p-4 transition active:translate-y-[1px] ${item.tone}`}
+            >
+              <p className="font-display text-sm font-semibold">{item.label}</p>
               <p className="text-xs opacity-70">{item.hint}</p>
             </Link>
           ))}

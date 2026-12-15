@@ -10,8 +10,10 @@ export function Card({ children, className = "" }: { children: React.ReactNode; 
 
 export function SectionTitle({ title, action }: { title: string; action?: React.ReactNode }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-2">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{title}</h2>
+    <div className="mb-3 flex items-center justify-between gap-2 border-b border-[#e2d6c0] pb-2">
+      <h2 className="font-display text-[13px] font-semibold uppercase tracking-[0.16em] text-slate-600">
+        {title}
+      </h2>
       {action}
     </div>
   );
@@ -98,10 +100,17 @@ export function Badge({
 }
 
 export function ProgressBar({ value, tone = "brand" }: { value: number; tone?: "brand" | "green" | "amber" }) {
-  const colors = { brand: "bg-brand-500", green: "bg-emerald-500", amber: "bg-amber-500" };
+  const fills: Record<string, string> = {
+    brand: "bg-gradient-to-b from-brand-400 to-brand-700",
+    green: "bg-gradient-to-b from-emerald-400 to-emerald-700",
+    amber: "bg-gradient-to-b from-brass-300 to-brass-700",
+  };
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-      <div className={`h-full rounded-full ${colors[tone]}`} style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
+    <div className="progress-track">
+      <div
+        className={`progress-fill ${fills[tone]}`}
+        style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
+      />
     </div>
   );
 }
@@ -124,10 +133,11 @@ export function Stat({
     amber: "text-amber-600",
   };
   return (
-    <div className="card p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <p className={`mt-1 text-2xl font-bold tabular ${colors[tone]}`}>{value}</p>
-      {hint ? <p className="mt-0.5 text-xs text-slate-400">{hint}</p> : null}
+    <div className="card relative overflow-hidden p-4">
+      <span className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent via-brass-400/70 to-transparent" />
+      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</p>
+      <p className={`display-numeral mt-1 text-2xl font-bold ${colors[tone]}`}>{value}</p>
+      {hint ? <p className="mt-0.5 text-[11px] text-slate-400">{hint}</p> : null}
     </div>
   );
 }
@@ -188,14 +198,14 @@ export function Modal({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-6">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#1b1409]/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-6">
       <div
-        className={`max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-xl sm:rounded-2xl ${
+        className={`modal-sheet max-h-[92vh] w-full overflow-y-auto rounded-t-3xl p-5 sm:rounded-2xl ${
           wide ? "sm:max-w-3xl" : "sm:max-w-lg"
         }`}
       >
         <div className="mb-4 flex items-start justify-between gap-3">
-          <h3 className="text-lg font-semibold">{title}</h3>
+          <h3 className="font-display text-lg font-semibold">{title}</h3>
           <button onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100" aria-label="Close">
             ✕
           </button>
@@ -209,8 +219,10 @@ export function Modal({
 export function Toast({ message, tone = "green" }: { message: string; tone?: "green" | "red" }) {
   return (
     <div
-      className={`fixed bottom-24 left-1/2 z-[60] -translate-x-1/2 rounded-full px-4 py-2 text-sm font-medium text-white shadow-lg sm:bottom-8 ${
-        tone === "green" ? "bg-emerald-600" : "bg-rose-600"
+      className={`fixed bottom-24 left-1/2 z-[60] -translate-x-1/2 rounded-full border px-4 py-2 text-sm font-semibold text-white shadow-lg sm:bottom-8 ${
+        tone === "green"
+          ? "border-emerald-800 bg-gradient-to-b from-emerald-500 to-emerald-700"
+          : "border-rose-900 bg-gradient-to-b from-rose-500 to-rose-700"
       }`}
     >
       {message}
@@ -274,13 +286,13 @@ export function Ring({ value, size = 76, label }: { value: number; size?: number
   const offset = circumference - (Math.min(100, Math.max(0, value)) / 100) * circumference;
   return (
     <div className="relative" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={radius} stroke="#e2e8f0" strokeWidth="7" fill="none" />
+      <svg width={size} height={size} className="-rotate-90 drop-shadow-[0_1px_1px_rgba(255,255,255,0.7)]">
+        <circle cx={size / 2} cy={size / 2} r={radius} stroke="#e3d7bf" strokeWidth="7" fill="none" />
         <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke="#4f46e5"
+          stroke="#2453c7"
           strokeWidth="7"
           fill="none"
           strokeLinecap="round"
@@ -289,7 +301,7 @@ export function Ring({ value, size = 76, label }: { value: number; size?: number
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-lg font-bold tabular">{Math.round(value)}%</span>
+        <span className="display-numeral text-lg font-bold">{Math.round(value)}%</span>
         {label ? <span className="text-[10px] uppercase text-slate-400">{label}</span> : null}
       </div>
     </div>

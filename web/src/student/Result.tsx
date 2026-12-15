@@ -79,14 +79,14 @@ export default function ResultScreen() {
         </Link>
       </div>
 
-      <Card className="bg-gradient-to-br from-brand-600 to-indigo-500 text-white">
+      <div className="leather rounded-2xl border border-[#0a1730] p-4 text-white">
         <div className="grid grid-cols-3 gap-2 text-center">
           <div>
-            <p className="text-3xl font-bold tabular">{data.score}</p>
+            <p className="display-numeral text-3xl font-bold">{data.score}</p>
             <p className="text-xs text-brand-100">of {data.max_score}</p>
           </div>
           <div>
-            <p className="text-3xl font-bold tabular">{data.accuracy}%</p>
+            <p className="display-numeral text-3xl font-bold">{data.accuracy}%</p>
             <p className="text-xs text-brand-100">accuracy</p>
           </div>
           <div>
@@ -95,17 +95,17 @@ export default function ResultScreen() {
           </div>
         </div>
         <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
-          <div className="rounded-lg bg-white/10 py-1.5">
+          <div className="rounded-lg border border-white/10 bg-white/10 py-1.5">
             <p className="font-semibold">{data.correct_count}</p>correct
           </div>
-          <div className="rounded-lg bg-white/10 py-1.5">
+          <div className="rounded-lg border border-white/10 bg-white/10 py-1.5">
             <p className="font-semibold">{data.incorrect_count}</p>incorrect
           </div>
-          <div className="rounded-lg bg-white/10 py-1.5">
+          <div className="rounded-lg border border-white/10 bg-white/10 py-1.5">
             <p className="font-semibold">{data.unattempted_count}</p>skipped
           </div>
         </div>
-      </Card>
+      </div>
 
       {!data.release_solutions ? (
         <Card>

@@ -89,18 +89,20 @@ function StudentGate({ children }: { children: React.ReactNode }) {
   if (state === "no-telegram") {
     return (
       <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-5 p-6">
-        <div>
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-600 text-xl font-bold text-white">
-            R
-          </div>
-          <h1 className="text-2xl font-bold">Rayno Learn</h1>
+        <div className="flex flex-col items-center text-center">
+          <img
+            src="/logo.jpg"
+            alt="Rayno Learn"
+            className="h-28 w-28 rounded-full border border-[#d8c8aa] shadow-raise"
+          />
+          <h1 className="font-display mt-4 text-2xl font-bold text-slate-900">Rayno Learn</h1>
           <p className="mt-1 text-sm text-slate-500">
             NEET practice, test series and analytics. Open this app from the Rayno Learn Telegram bot to sign in
             securely.
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
-          <p className="font-semibold text-slate-800">How to sign in</p>
+        <div className="card p-4 text-sm text-slate-600">
+          <p className="font-display font-semibold text-slate-800">How to sign in</p>
           <ol className="mt-2 list-decimal space-y-1 pl-5">
             <li>Open Telegram and start the Rayno Learn bot.</li>
             <li>Tap “Open Rayno Learn”.</li>
@@ -158,13 +160,17 @@ function StudentLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-slate-50 pb-24 md:pb-0">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
+      <header className="leather sticky top-0 z-30 border-b border-[#0a1730]">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <button onClick={() => navigate("/app")} className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-600 text-sm font-bold text-white">
-              R
+          <button onClick={() => navigate("/app")} className="flex items-center gap-2.5">
+            <img
+              src="/logo.jpg"
+              alt=""
+              className="h-9 w-9 rounded-full border border-brass-300/70 shadow-[inset_0_1px_0_rgba(255,255,255,.6),0_2px_6px_rgba(0,0,0,.45)]"
+            />
+            <span className="font-display text-[15px] font-semibold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,.5)]">
+              Rayno Learn
             </span>
-            <span className="text-sm font-semibold">Rayno Learn</span>
           </button>
           <nav className="hidden items-center gap-1 md:flex">
             {NAV.map((item) => (
@@ -173,8 +179,10 @@ function StudentLayout({ children }: { children: React.ReactNode }) {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `rounded-lg px-3 py-2 text-sm font-medium ${
-                    isActive ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100"
+                  `rounded-lg px-3 py-2 text-sm font-medium transition ${
+                    isActive
+                      ? "bg-white/90 text-brand-800 shadow-[inset_0_1px_0_#fff,0_2px_6px_rgba(0,0,0,.35)]"
+                      : "text-brand-100/85 hover:bg-white/10 hover:text-white"
                   }`
                 }
               >
@@ -187,15 +195,16 @@ function StudentLayout({ children }: { children: React.ReactNode }) {
               localStorage.removeItem("rayno_token");
               window.location.reload();
             }}
-            className="text-xs text-slate-400 hover:text-slate-600"
+            className="rounded-lg px-2 py-1 text-xs font-medium text-brand-100/70 transition hover:text-white"
           >
             Sign out
           </button>
         </div>
+        <div className="h-px bg-gradient-to-r from-transparent via-brass-400/60 to-transparent" />
       </header>
       <main className="mx-auto max-w-5xl px-4 py-5">{children}</main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
+      <nav className="tab-rail fixed inset-x-0 bottom-0 z-30 md:hidden">
         <div className="mx-auto flex max-w-md items-center justify-around px-2 py-1.5">
           {NAV.map((item) => (
             <NavLink
@@ -203,8 +212,8 @@ function StudentLayout({ children }: { children: React.ReactNode }) {
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                `flex flex-1 flex-col items-center gap-0.5 rounded-lg py-2 text-[11px] font-medium ${
-                  isActive ? "text-brand-600" : "text-slate-500"
+                `flex flex-1 flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-semibold transition ${
+                  isActive ? "tab-pill-active text-brand-700" : "text-slate-500"
                 }`
               }
             >

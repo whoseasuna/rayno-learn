@@ -153,7 +153,7 @@ export default function SessionScreen() {
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">
+      <header className="sticky top-0 z-20 border-b border-[#d8c8aa] bg-[linear-gradient(180deg,#fffdf7_0%,#f5edda_100%)] shadow-[0_6px_16px_-14px_rgba(72,52,22,.9)]">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <div>
             <p className="text-xs text-slate-400">{attempt.title}</p>
@@ -242,7 +242,7 @@ export default function SessionScreen() {
         </div>
       </main>
 
-      <footer className="sticky bottom-0 border-t border-slate-200 bg-white">
+      <footer className="tab-rail sticky bottom-0">
         <div className="mx-auto flex max-w-3xl items-center gap-2 px-4 py-3">
           <Button variant="secondary" disabled={index === 0} onClick={() => setIndex((value) => value - 1)}>
             Previous

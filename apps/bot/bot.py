@@ -50,6 +50,23 @@ ADMIN_COMMANDS = {
 }
 
 
+MARKDOWN_SPECIALS = ("_", "*", "`", "[")
+
+
+def _md(value: str) -> str:
+    """Escape user-provided text for Telegram legacy Markdown."""
+    for char in MARKDOWN_SPECIALS:
+        value = value.replace(char, f"\\{char}")
+    return value
+
+
+def _logo_url() -> str:
+    base = settings.public_base_url.rstrip("/")
+    if base:
+        return f"{base}/logo.jpg"
+    return "https://files.catbox.moe/2njsf4.jpg"
+
+
 def _miniapp_url() -> Optional[str]:
     if settings.miniapp_url:
         return settings.miniapp_url
@@ -89,13 +106,23 @@ async def start(message: Message) -> None:
             username=tg_user.username,
         )
     text = (
-        f"👋 Welcome to *Rayno Learn*, {tg_user.first_name or 'learner'}!\n\n"
+        f"👋 Welcome to *Rayno Learn*, {_md(tg_user.first_name or 'learner')}!\n\n"
         "Practice NEET MCQs, attempt timed tests and track your weak chapters.\n\n"
-        "Tap the button below to open your dashboard."
+        "Tap *Open Rayno Learn* below to start."
     )
     if _is_admin(tg_user.id):
         text += "\n\nYou are an admin. Send /admin to see admin commands."
-    await message.answer(text, parse_mode=ParseMode.MARKDOWN, reply_markup=_app_keyboard())
+    keyboard = _app_keyboard()
+    try:
+        await message.answer_photo(
+            photo=_logo_url(),
+            caption=text,
+            parse_mode=ParseMode.MARKDOWN,
+            reply_markup=keyboard,
+        )
+    except Exception as exc:  # photo URL unreachable -> still greet the student
+        logger.warning("logo photo failed: %s", exc)
+        await message.answer(text, parse_mode=ParseMode.MARKDOWN, reply_markup=keyboard)
 
 
 @router.message(Command("help"))
@@ -331,9 +358,14 @@ def create_bot() -> Bot:
     )
 
 
+async def _on_error(event) -> None:
+    logger.exception("telegram update failed: %s", event.exception)
+
+
 def create_dispatcher() -> Dispatcher:
     dispatcher = Dispatcher()
     dispatcher.include_router(router)
+    dispatcher.errors.register(_on_error)
     return dispatcher
 
 
@@ -350,5 +382,7 @@ async def configure_bot(bot: Bot) -> None:
     base = settings.public_base_url.rstrip("/")
     if base and settings.telegram_webhook_secret:
         url = f"{base}/api/v1/telegram/webhook/{settings.telegram_webhook_secret}"
-        await bot.set_webhook(url=url, drop_pending_updates=True)
+        # Never drop pending updates: a message that wakes a sleeping free instance
+        # must still be delivered once the webhook is confirmed.
+        await bot.set_webhook(url=url, drop_pending_updates=False)
         logger.info("telegram webhook registered")

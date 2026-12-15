@@ -108,7 +108,7 @@ for route_prefix in ("app", "admin"):
 if (STATIC_DIR / "assets").exists():
     app.mount("/assets", StaticFiles(directory=STATIC_DIR / "assets"), name="assets")
 if STATIC_DIR.exists():
-    for extra in ("favicon.svg", "manifest.webmanifest", "robots.txt"):
+    for extra in ("favicon.svg", "logo.jpg", "manifest.webmanifest", "robots.txt"):
         if (STATIC_DIR / extra).exists():
             app.add_api_route(
                 f"/{extra}", lambda name=extra: FileResponse(STATIC_DIR / name), include_in_schema=False

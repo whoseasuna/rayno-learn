@@ -2,8 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ------------------------------------------------------------------ */
+/* Skeuomorphic study-desk theme                                       */
+/* Paper, pressed brass, navy leather and embossed type.               */
+/* ------------------------------------------------------------------ */
+
 :root {
   color-scheme: light;
+  --paper: #efe6d4;
+  --paper-light: #f8f2e5;
+  --ink: #2c2519;
+  --navy: #10224a;
+  --royal: #2453c7;
+  --brass: #c9a227;
+  --line: #d8c8aa;
 }
 
 html,
@@ -13,57 +25,261 @@ body,
 }
 
 body {
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(circle at 18% -5%, rgba(255, 255, 255, 0.75), transparent 42%),
+    radial-gradient(circle at 88% 8%, rgba(201, 162, 39, 0.12), transparent 38%),
+    repeating-linear-gradient(45deg, rgba(112, 88, 52, 0.035) 0 2px, transparent 2px 4px),
+    repeating-linear-gradient(-45deg, rgba(112, 88, 52, 0.025) 0 2px, transparent 2px 5px);
+  background-attachment: fixed;
   -webkit-tap-highlight-color: transparent;
 }
 
-.card {
-  @apply rounded-2xl border border-slate-200 bg-white shadow-sm;
+h1,
+h2,
+h3,
+.font-display {
+  font-family: "Fraunces", Georgia, ui-serif, serif;
+  letter-spacing: -0.01em;
 }
 
+::selection {
+  background: rgba(201, 162, 39, 0.35);
+}
+
+/* --- Surfaces ------------------------------------------------------ */
+
+.card {
+  @apply rounded-2xl border border-[#d8c8aa];
+  background-image: linear-gradient(180deg, #fffdf7 0%, #f8f0df 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(120, 94, 54, 0.08),
+    0 1px 2px rgba(72, 52, 22, 0.12),
+    0 18px 30px -22px rgba(72, 52, 22, 0.75);
+}
+
+.plate {
+  @apply rounded-2xl border border-[#cdbb9a];
+  background-image: linear-gradient(180deg, #efe5d1 0%, #f8f2e4 100%);
+  box-shadow:
+    inset 0 3px 7px rgba(90, 68, 36, 0.16),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.leather {
+  background-color: var(--navy);
+  background-image:
+    radial-gradient(circle at 22% 0%, rgba(90, 128, 234, 0.35), transparent 55%),
+    repeating-linear-gradient(38deg, rgba(255, 255, 255, 0.045) 0 2px, transparent 2px 5px),
+    linear-gradient(180deg, #142c5e 0%, #0d1c3f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.35),
+    0 12px 24px -16px rgba(10, 20, 45, 0.9);
+}
+
+.stitch {
+  position: relative;
+}
+.stitch::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px dashed rgba(201, 162, 39, 0.55);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.brass-rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(201, 162, 39, 0.8), transparent);
+}
+
+/* --- Typography ---------------------------------------------------- */
+
+.label {
+  @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500;
+}
+
+.display-numeral {
+  font-family: "Fraunces", Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85), 0 -1px 0 rgba(90, 68, 36, 0.15);
+}
+
+/* --- Buttons ------------------------------------------------------- */
+
 .btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition;
+  position: relative;
+  border: 1px solid transparent;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 45%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.18),
+    0 6px 12px -6px rgba(60, 42, 16, 0.55);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
+}
+.btn:active:not(:disabled),
+.btn[data-pressed="true"] {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.24),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.3);
+}
+.btn:disabled {
+  opacity: 0.55;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  text-shadow: none;
+}
+.btn:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px #fffdf7,
+    0 0 0 4px rgba(36, 83, 199, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 .btn-primary {
-  @apply btn bg-brand-600 text-white hover:bg-brand-700;
+  @apply btn text-white;
+  border-color: #1a3a86;
+  background-color: var(--royal);
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 46%),
+    linear-gradient(180deg, #2f63df 0%, #1c3f9e 100%);
+}
+.btn-primary:hover:not(:disabled) {
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 46%),
+    linear-gradient(180deg, #3a70ec 0%, #2249b0 100%);
 }
 
 .btn-secondary {
-  @apply btn border border-slate-200 bg-white text-slate-700 hover:bg-slate-50;
+  @apply btn text-slate-700;
+  border-color: #d3c2a2;
+  background-image: linear-gradient(180deg, #fffdf7 0%, #eee3cd 100%);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.btn-secondary:hover:not(:disabled) {
+  background-image: linear-gradient(180deg, #fffefb 0%, #f5ecd9 100%);
 }
 
 .btn-ghost {
-  @apply btn text-slate-600 hover:bg-slate-100;
+  @apply btn text-slate-600;
+  background-image: none;
+  box-shadow: none;
+  text-shadow: none;
+}
+.btn-ghost:hover:not(:disabled) {
+  background-color: rgba(90, 68, 36, 0.08);
 }
 
 .btn-danger {
-  @apply btn bg-rose-600 text-white hover:bg-rose-700;
+  @apply btn text-white;
+  border-color: #7c2020;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 46%),
+    linear-gradient(180deg, #b03b3b 0%, #862525 100%);
 }
+
+/* --- Inputs -------------------------------------------------------- */
 
 .input {
-  @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-100;
+  @apply w-full rounded-xl border px-3.5 py-2.5 text-sm text-ink outline-none transition;
+  border-color: #d5c4a3;
+  background-color: #f9f3e6;
+  background-image: linear-gradient(180deg, #f2e8d5 0%, #fdf9ef 100%);
+  box-shadow:
+    inset 0 2px 5px rgba(90, 68, 36, 0.18),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.7);
+}
+.input::placeholder {
+  color: #a89375;
+}
+.input:focus {
+  border-color: var(--brass);
+  box-shadow:
+    inset 0 2px 4px rgba(90, 68, 36, 0.12),
+    0 0 0 3px rgba(201, 162, 39, 0.22);
 }
 
-.label {
-  @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500;
+select.input {
+  background-image:
+    linear-gradient(45deg, transparent 50%, #8a7458 50%),
+    linear-gradient(135deg, #8a7458 50%, transparent 50%),
+    linear-gradient(180deg, #f2e8d5 0%, #fdf9ef 100%);
+  background-position:
+    calc(100% - 18px) calc(1.2em),
+    calc(100% - 13px) calc(1.2em),
+    0 0;
+  background-size: 5px 5px, 5px 5px, 100% 100%;
+  background-repeat: no-repeat;
+  appearance: none;
+  padding-right: 2.2rem;
 }
+
+/* --- Chips & badges ------------------------------------------------ */
 
 .badge {
-  @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium;
+  @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;
+  border: 1px solid rgba(120, 94, 54, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
 }
+
+/* --- Progress groove ---------------------------------------------- */
+
+.progress-track {
+  @apply h-2.5 w-full overflow-hidden rounded-full border border-[#cdbb9a];
+  background-image: linear-gradient(180deg, #e6dac4 0%, #f3ebdb 100%);
+  box-shadow: inset 0 2px 4px rgba(90, 68, 36, 0.22);
+}
+.progress-fill {
+  @apply h-full rounded-full;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 55%);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.22);
+}
+
+/* --- Navigation ---------------------------------------------------- */
+
+.tab-rail {
+  background-image: linear-gradient(180deg, #fdf9ef 0%, #efe5d1 100%);
+  border-top: 1px solid #d3c2a2;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 -8px 18px -14px rgba(72, 52, 22, 0.7);
+}
+
+.tab-pill-active {
+  background-image: linear-gradient(180deg, #fffdf7 0%, #f0e5cf 100%);
+  border: 1px solid #d3c2a2;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 6px 12px -8px rgba(72, 52, 22, 0.65);
+}
+
+/* --- Misc ---------------------------------------------------------- */
 
 .tabular {
   font-variant-numeric: tabular-nums;
 }
 
-/* Thin scrollbars for palettes and tables */
 .thin-scroll::-webkit-scrollbar {
   height: 6px;
   width: 6px;
 }
 .thin-scroll::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #cbb99c;
   border-radius: 9999px;
+}
+
+.modal-sheet {
+  background-image: linear-gradient(180deg, #fffdf7 0%, #f7efdd 100%);
+  border: 1px solid #d8c8aa;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 30px 60px -30px rgba(46, 32, 12, 0.9);
 }
 
 @media (display-mode: standalone) {
