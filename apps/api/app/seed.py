@@ -25,7 +25,7 @@ from .models import (
     SystemSetting,
     Topic,
 )
-from .security import hash_password
+from .security import hash_password, verify_password
 
 logger = logging.getLogger(__name__)
 
@@ -346,7 +346,14 @@ def _seed_demo_content(db: Session) -> None:
 
 
 def _seed_admin(db: Session) -> None:
-    if db.execute(select(Admin)).scalars().first():
+    admin = db.execute(select(Admin)).scalars().first()
+    if admin:
+        # Keep the seeded credential in sync so rotating ADMIN_PASSWORD is just an
+        # environment change plus redeploy.
+        if settings.admin_password and not verify_password(settings.admin_password, admin.password_hash):
+            admin.password_hash = hash_password(settings.admin_password)
+            logger.warning("Admin password rotated from ADMIN_PASSWORD for %s", admin.email)
+            db.flush()
         return
     password = settings.admin_password
     generated = False
