@@ -72,7 +72,13 @@ def test_answer_must_belong_to_question(client, student_headers):
     client.post(f"/api/v1/attempts/{attempt['id']}/submit", headers=student_headers)
 
 
-def test_difficulty_rating_requires_attempt_and_updates(client, student_headers):
+def test_difficulty_rating_requires_attempt_and_updates(client):
+    # A dedicated student: the rating gate is per (student, question), so reusing the
+    # shared student made this test depend on which questions earlier tests answered.
+    login = client.post("/api/v1/auth/dev-login", json={"telegram_id": 900000042, "first_name": "Rater"})
+    assert login.status_code == 200, login.text
+    student_headers = {"Authorization": f"Bearer {login.json()['token']}"}
+
     start = client.post("/api/v1/practice/sessions", json={"count": 3}, headers=student_headers)
     attempt = start.json()
     question_id = attempt["questions"][0]["id"]
