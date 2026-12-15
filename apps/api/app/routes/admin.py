@@ -46,6 +46,7 @@ from ..schemas import (
     SourceIn,
     SourcePermissionIn,
     TestIn,
+    TestPatch,
 )
 from ..services import leaderboard as lb
 from ..services.ai import engine as ai_engine
@@ -668,21 +669,26 @@ def create_test(payload: TestIn, db: Session = Depends(get_db),
 
 
 @router.patch("/tests/{test_id}")
-def update_test(test_id: str, payload: TestIn, db: Session = Depends(get_db),
+def update_test(test_id: str, payload: TestPatch, db: Session = Depends(get_db),
                 admin: Admin = Depends(require_roles(*CONTENT_ROLES))):
     test = db.get(Test, test_id)
     if not test:
         raise HTTPException(404, "Test not found")
-    data = payload.model_dump(exclude={"question_ids"})
+    data = payload.model_dump(exclude_unset=True)
+    question_ids = data.pop("question_ids", None)
+    before = {field: getattr(test, field, None) for field in data}
     for field, value in data.items():
         setattr(test, field, value)
-    db.query(TestQuestion).filter(TestQuestion.test_id == test.id).delete()
-    for position, question_id in enumerate(payload.question_ids):
-        if db.get(Question, question_id):
-            db.add(TestQuestion(test_id=test.id, question_id=question_id, position=position))
-    audit(db, admin, "test.update", test.id, {}, {"title": test.title})
+    if question_ids is not None:
+        if not question_ids:
+            raise HTTPException(400, "A test needs at least one question")
+        db.query(TestQuestion).filter(TestQuestion.test_id == test.id).delete()
+        for position, question_id in enumerate(question_ids):
+            if db.get(Question, question_id):
+                db.add(TestQuestion(test_id=test.id, question_id=question_id, position=position))
+    audit(db, admin, "test.update", test.id, before, data)
     db.commit()
-    return {"id": test.id}
+    return {"id": test.id, "status": test.status}
 
 
 @router.post("/tests/{test_id}/publish")

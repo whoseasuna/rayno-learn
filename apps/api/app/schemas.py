@@ -149,7 +149,31 @@ class TestIn(BaseModel):
     syllabus_note: Optional[str] = None
     instructions: Optional[str] = None
     question_ids: List[str] = Field(default_factory=list)
+    publish_results: bool = True
     status: str = "draft"
+
+
+class TestPatch(BaseModel):
+    """Partial test update: only provided fields are changed."""
+
+    title: Optional[str] = Field(default=None, min_length=3, max_length=200)
+    description: Optional[str] = None
+    test_type: Optional[str] = None
+    duration_minutes: Optional[int] = Field(default=None, ge=1, le=300)
+    correct_marks: Optional[float] = None
+    negative_marks: Optional[float] = None
+    unattempted_marks: Optional[float] = None
+    attempt_limit: Optional[int] = Field(default=None, ge=1, le=10)
+    plan_code: Optional[str] = None
+    availability_start: Optional[datetime] = None
+    availability_end: Optional[datetime] = None
+    randomize_questions: Optional[bool] = None
+    release_solutions: Optional[bool] = None
+    syllabus_note: Optional[str] = None
+    instructions: Optional[str] = None
+    question_ids: Optional[List[str]] = None
+    publish_results: Optional[bool] = None
+    status: Optional[str] = None
 
 
 class SourceIn(BaseModel):
