@@ -520,7 +520,8 @@ async def import_pdf(
 
 
 @router.get("/imports")
-def list_imports(db: Session = Depends(get_db), admin: Admin = Depends(get_current_admin)):    rows = db.execute(select(ImportJob).order_by(ImportJob.created_at.desc()).limit(100)).scalars().all()
+def list_imports(db: Session = Depends(get_db), admin: Admin = Depends(get_current_admin)):
+    rows = db.execute(select(ImportJob).order_by(ImportJob.created_at.desc()).limit(100)).scalars().all()
     documents = {doc.id: doc for doc in db.execute(select(Document)).scalars().all()}
     return {
         "imports": [
