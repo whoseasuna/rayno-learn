@@ -1,3 +1,9 @@
+# Render infrastructure template for Rayno Learn.
+#
+# The production service and database were provisioned through the Render API, so this
+# file documents the target configuration rather than driving a Blueprint sync.
+# DATABASE_URL is injected by Render from the existing PostgreSQL instance
+# (rayno-learn-db, region oregon). Fill the remaining values in the dashboard.
 services:
   - type: web
     name: rayno-learn
@@ -15,6 +21,8 @@ services:
         value: production
       - key: SECRET_KEY
         generateValue: true
+      - key: DATABASE_URL
+        sync: false
       - key: PUBLIC_BASE_URL
         sync: false
       - key: ADMIN_EMAIL
@@ -23,22 +31,13 @@ services:
         sync: false
       - key: TELEGRAM_BOT_TOKEN
         sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        sync: false
       - key: TELEGRAM_ADMIN_IDS
         sync: false
       - key: TELEGRAM_WEBHOOK_SECRET
         sync: false
       - key: TELEGRAM_STORAGE_CHANNEL_ID
         sync: false
-      - key: DATABASE_URL
-        fromDatabase:
-          name: rayno-learn-db
-          property: connectionString
       - key: ALLOW_DEV_LOGIN
         value: "false"
-
-databases:
-  - name: rayno-learn-db
-    plan: free
-    region: oregon
-    databaseName: rayno_learn
-    user: rayno

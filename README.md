@@ -149,10 +149,28 @@ See [`.env.example`](.env.example) for the full list. Critical ones:
 
 ## Deployment (Render)
 
-`render.yaml` describes the service and database. The committed frontend bundle means the build
-only needs Python. If you rebuild on the server, install Node and run `pnpm build` in `web/`.
+Live: <https://rayno-learn.onrender.com>
 
-Health check: `GET /healthz`. Schema is created and seeded automatically on startup (idempotent).
+* Student app: <https://rayno-learn.onrender.com/app> (also the bot's menu button)
+* Admin portal: <https://rayno-learn.onrender.com/admin>
+* Health check: <https://rayno-learn.onrender.com/healthz>
+
+`render.yaml` documents the service configuration. The committed frontend bundle means the build
+only needs Python; rebuild with `cd web && pnpm build` when the UI changes.
+
+The schema is created and seeded automatically on first boot (idempotent), including the super
+admin from `ADMIN_EMAIL`/`ADMIN_PASSWORD`. Telegram webhook registration happens on startup
+whenever `PUBLIC_BASE_URL`, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are set.
+
+Operational notes:
+
+* The free PostgreSQL instance (`rayno-learn-db`, oregon) expires 30 days after creation — upgrade
+  before it is deleted, and take a backup first.
+* Free web services sleep after inactivity; the Telegram webhook wakes the service, so the first
+  request can take ~50 seconds.
+* `TELEGRAM_STORAGE_CHANNEL_ID` is optional. Without it, files uploaded to the bot are fetched on
+  demand through `getFile`, so the import flow still works.
+* Rotate `SECRET_KEY` only with a planned re-login for every user (it invalidates issued tokens).
 
 ## Security notes
 
